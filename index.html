@@ -157,8 +157,9 @@
    One localStorage key per student, 'mtg_hist_v1:<first+initial>', kept with no time limit:
    { v: 1, name, days: { 'YYYY-MM-DD': { <game>: { plays, answers, correct, ms, best, level, bpm, caught, skills: { label: [right, total] }, last } } } }
    The report at https://drkeyzzz.github.io/report/ reads it. Guests are not recorded.
-   Practice time (ms), since 2026-11-23 = ACTIVE TIME: every 15 s, if this tab is visible and the student tapped, clicked, typed
-   or answered in the last 60 s, 15 000 ms go to today's game. One tab per student earns at a time (lock mtg_hist_lock_v1:<sid>).
+   Practice time (ms), since 2026-11-23 = ACTIVE TIME: every 15 s, if this tab is visible and the student tapped, clicked, typed,
+   answered or heard a game sound in the last 3 minutes (60 s until 2026-12-03: students said 10 minutes of ear training showed
+   less than 10), 15 000 ms go to today's game. A sound counts only within 10 minutes of a real tap, click or key. One tab per student earns at a time (lock mtg_hist_lock_v1:<sid>).
    No time inside a frame (Super Genius channels). The game is the page's (folder name), or the last one note()/run()/at() named.
    A page with its own sign-in sets window.MTG_HIST_WHO = () => ({ first, init, classCode }) or null. */
 const MTG_HIST = (() => {
@@ -186,9 +187,10 @@ const MTG_HIST = (() => {
   const PAGE = { 'scale-quest': 'scale', 'tidal-tones': 'tidal', 'rooftop-runner': 'rooftop', 'earshot-saloon': 'earshot',
     'rhythm-trainer': 'rhythm', 'super-genius': 'genius', 'critical-listening-lab': 'listen' };   // Brainwaves: the area, via note()/at()
   let cur = null; try { cur = location.pathname.split('/').map(s => PAGE[s]).filter(Boolean).pop() || null; } catch {}
-  let input = 0;
-  const TICK = 15000, IDLE = 60000, LOCK_MS = 40000, TAB = Math.random().toString(36).slice(2);
-  const poke = () => { input = Date.now(); };
+  let input = 0, real = 0;
+  const TICK = 15000, IDLE = 180000, LOCK_MS = 40000, TAB = Math.random().toString(36).slice(2);
+  const poke = () => { input = real = Date.now(); };
+  const heard = () => { if (Date.now() - real < 600000) input = Date.now(); };   // a sound playing (question, replay, chord) keeps the time going
   function tick() {
     try {
       if (!cur || document.visibilityState !== 'visible' || Date.now() - input > IDLE) return;
@@ -203,6 +205,9 @@ const MTG_HIST = (() => {
   try {
     if (window.top === window) {
       for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, poke, { capture: true, passive: true });
+      const N = window.AudioScheduledSourceNode;   // every Web Audio note or sample starts here
+      if (N && N.prototype.start && !N.prototype.__mtgHeard) { const s0 = N.prototype.start; N.prototype.start = function () { heard(); return s0.apply(this, arguments); }; N.prototype.__mtgHeard = 1; }
+      addEventListener('play', heard, true);   // <audio>/<video> elements
       setInterval(tick, TICK);
     }
   } catch {}
