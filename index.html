@@ -2944,4 +2944,129 @@ function voice({ pitch = 280, glide = 1, f1 = 700, f2 = 1200, f1b, f2b, dur = .1
 })();
 </script>
 <!-- MTG_TIME end -->
+<!-- MTG_FULL start: identical in every game, only data-mount / data-place change. Master copy: Music Games/shared/mtg-full.snippet.html (install with shared/apply-full.py) -->
+<script id="mtg-full" data-mount="header nav" data-place="append">
+/* Full screen button (added 2026-12-17). A small "⛶ Full screen" pill beside the Music Theory Academy /
+   My Report pills. Tap = the whole page goes full screen (Fullscreen API, webkit fallback for older Safari);
+   the label becomes "⤡ Exit full screen" and stays right when the student leaves with Esc (fullscreenchange).
+   iPhone has no Fullscreen API for pages, so there the pill shows a short tip: Share, then Add to Home Screen.
+   Hidden when the page already runs from the Home Screen, or inside a frame that may not go full screen.
+   Nothing is stored and nothing is sent anywhere. */
+(function(){
+  if (window.__mtgFull) return; window.__mtgFull = true;
+  var me = document.currentScript;
+  var MOUNT = (me && me.getAttribute('data-mount')) || '.mtg-home';
+  var PLACE = (me && me.getAttribute('data-place')) || 'append';
+  var D = document, R = D.documentElement;
+  var CAN = !!(D.fullscreenEnabled || D.webkitFullscreenEnabled) && !!(R.requestFullscreen || R.webkitRequestFullscreen);
+  var UA = navigator.userAgent || '';
+  var IOS = /iPhone|iPod/.test(UA) || (/iPad/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1));
+  var HOME_APP = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches);
+  var INFRAME = (function(){ try { return window.self !== window.top; } catch(e){ return true; } })();
+  var MODE = HOME_APP ? '' : CAN ? 'fs' : (IOS && !INFRAME) ? 'tip' : '';
+  if (!MODE) return;   // nothing useful to offer here (already full screen app, or a frame without permission)
+
+  var css = D.createElement('style');
+  css.textContent =
+    'button.mtgfs-btn.mtgfs-btn{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0;min-height:0;height:auto;margin:0;box-sizing:border-box;font:600 13px/1 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.03em;text-transform:none;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:999px;padding:6px 11px 7px 10px;box-shadow:none;cursor:pointer;opacity:.86;white-space:nowrap;-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-user-select:none;user-select:none;vertical-align:middle;flex:0 0 auto}' +
+    'button.mtgfs-btn.mtgfs-btn:hover,button.mtgfs-btn.mtgfs-btn:focus-visible{opacity:1;border-color:currentColor}' +
+    'button.mtgfs-btn.mtgfs-btn:focus-visible{outline:2px solid currentColor;outline-offset:2px}' +
+    '.mtgfs-btn .mtgfs-ic{display:inline-flex;line-height:0}.mtgfs-btn .mtgfs-ic svg{display:block}' +
+    '.mtgfs-btn.mtgfs-mini .mtgfs-tx{display:none}button.mtgfs-btn.mtgfs-btn.mtgfs-mini{padding:6px 9px 7px}' +
+    '@media (max-width:700px){.mtgfs-btn .mtgfs-tx{display:none}button.mtgfs-btn.mtgfs-btn{padding:6px 9px 7px}}' +
+    '.mtgfs-tip{position:fixed;z-index:2147483001;left:8px;top:8px;box-sizing:border-box;width:max-content;max-width:min(290px,calc(100vw - 16px));padding:11px 13px 12px;border-radius:12px;font:500 14.5px/1.38 system-ui,-apple-system,"Segoe UI",sans-serif;background:#ffffff;color:#14213a;border:1px solid #d3dbe8;box-shadow:0 12px 30px -8px rgba(0,0,0,.5)}' +
+    '.mtgfs-tip[hidden]{display:none}.mtgfs-tip b{font-weight:800}.mtgfs-tip .mtgfs-sh{display:inline-block;padding:0 5px;border-radius:5px;background:#eef2f8;font-weight:700}' +
+    '.mtgfs-tip small{display:block;margin-top:5px;color:#4d5b74;font-size:13px}';
+  D.head.appendChild(css);
+
+  // drawn icons (the ⛶ / ⤡ characters are missing from some phone fonts): four corners out = full screen, corners in = exit
+  var SVG = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">';
+  var ICON_IN = SVG + '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>';
+  var ICON_OUT = SVG + '<path d="M6 2v4H2M14 6h-4V2M10 14v-4h4M2 10h4v4"/></svg>';
+  var btns = [], tip = null, tipT = 0;
+  function isFull(){ return !!(D.fullscreenElement || D.webkitFullscreenElement); }
+  function label(b){
+    var on = MODE === 'fs' && isFull();
+    b.innerHTML = '<span class="mtgfs-ic" aria-hidden="true">' + (on ? ICON_OUT : ICON_IN) + '</span><span class="mtgfs-tx">' + (on ? 'Exit full screen' : 'Full screen') + '</span>';
+    b.setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
+    b.title = on ? 'Exit full screen (Esc)' : 'Full screen';
+    if (MODE === 'fs') b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  function toggle(){
+    try {
+      if (isFull()) { (D.exitFullscreen || D.webkitExitFullscreen).call(D); return; }
+      var p = (R.requestFullscreen || R.webkitRequestFullscreen).call(R);
+      if (p && p.catch) p.catch(function(){});
+    } catch(e){}
+  }
+  function showTip(b){
+    if (!tip) {
+      tip = D.createElement('div'); tip.className = 'mtgfs-tip'; tip.setAttribute('role', 'status'); tip.setAttribute('aria-live', 'polite'); tip.hidden = true;
+      tip.innerHTML = '<b>Play full screen on iPhone:</b><br>tap <span class="mtgfs-sh">Share ⬆︎</span>, then <b>Add to Home Screen</b>.<small>Then open the game from its Home Screen icon (sign in there once).</small>';
+      D.body.appendChild(tip);
+      tip.addEventListener('click', hideTip);
+    }
+    if (!tip.hidden) { hideTip(); return; }
+    tip.hidden = false;
+    var r = b.getBoundingClientRect(), w = tip.offsetWidth;
+    tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+    tip.style.top = (r.bottom + 8) + 'px';
+    clearTimeout(tipT); tipT = setTimeout(hideTip, 7000);
+  }
+  function hideTip(){ if (tip) tip.hidden = true; clearTimeout(tipT); }
+  D.addEventListener('pointerdown', function(e){ if (tip && !tip.hidden && !tip.contains(e.target) && !(e.target.closest && e.target.closest('.mtgfs-btn'))) hideTip(); }, true);
+  addEventListener('scroll', hideTip, { passive: true });
+
+  function makeBtn(){
+    var b = D.createElement('button'); b.type = 'button'; b.className = 'mtgfs-btn';
+    label(b);
+    b.addEventListener('click', function(e){
+      e.preventDefault(); e.stopPropagation();
+      if (MODE === 'fs') toggle(); else showTip(b);
+      b.blur();   // so Space / Enter in the game never presses this button again
+    });
+    return b;
+  }
+  // look like the pills beside it (font, spacing, fill, edge), so it fits every game and skin
+  function matchPills(){
+    btns.forEach(function(b){
+      var sib = b.parentNode && b.parentNode.querySelector(':scope > a'); if (!sib) return;
+      var cs = getComputedStyle(sib), m = /rgba?\(([^)]+)\)/.exec(cs.backgroundColor), a = m ? m[1].split(',') : [];
+      b.style.fontFamily = cs.fontFamily; b.style.letterSpacing = cs.letterSpacing;
+      b.style.background = a.length && (a.length < 4 || parseFloat(a[3]) > 0) ? cs.backgroundColor : '';
+      var bf = cs.backdropFilter || cs.webkitBackdropFilter; b.style.backdropFilter = bf && bf !== 'none' ? bf : '';
+    });
+  }
+  function mount(){
+    btns = btns.filter(function(b){ return D.contains(b); });
+    var changed = false;
+    Array.prototype.forEach.call(D.querySelectorAll(MOUNT), function(h){
+      if (h.querySelector(':scope > .mtgfs-btn')) return;
+      var b = makeBtn(); if (PLACE === 'prepend') h.insertBefore(b, h.firstChild); else h.appendChild(b);
+      btns.push(b); changed = true;
+    });
+    if (changed) matchPills();
+    fit();
+  }
+  // words when the row has room, just the ⛶ icon when the words would push the pill onto a second line
+  function fit(){
+    btns.forEach(function(b){
+      var prev = b.previousElementSibling;
+      while (prev && !prev.offsetParent) prev = prev.previousElementSibling;
+      b.classList.remove('mtgfs-mini');
+      if (prev && b.getBoundingClientRect().top > prev.getBoundingClientRect().bottom - 4) b.classList.add('mtgfs-mini');
+    });
+  }
+  function sync(){ btns.forEach(label); fit(); hideTip(); }
+  function start(){
+    mount();
+    D.addEventListener('fullscreenchange', sync); D.addEventListener('webkitfullscreenchange', sync);
+    try { new MutationObserver(matchPills).observe(R, { attributes: true, attributeFilter: ['data-skin', 'class'] }); } catch(e){}
+    setInterval(mount, 3000);   // a game that redraws its header gets the pill back (and the fit is checked again)
+    addEventListener('resize', fit);
+  }
+  if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<!-- MTG_FULL end -->
 </body></html>
